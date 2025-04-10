@@ -1,4 +1,4 @@
-# ✅ Reusable Python Function: Dynamic Q&A Generator for Fine-tuning + RAG (Clean Version for Streamlit App)
+# ✅ Final Clean Python Function: Dynamic Q&A Generator for Fine-tuning + RAG
 
 import pandas as pd
 import json
@@ -21,7 +21,6 @@ def generate_b2b_qa(input_csv_path, output_json_path):
     df = pd.read_csv(input_csv_path)
     qa_pairs = []
     avg_conversion = df['Conversion Probability'].mean()
-    potential_threshold = df['Conversion Probability'].quantile(0.75)
 
     def add_variations(question_base, answer_base):
         variations = [
@@ -42,32 +41,41 @@ def generate_b2b_qa(input_csv_path, output_json_path):
                 "output": answer_base
             })
 
-    # Individual clients analysis with success perspective
+    # === Individual client analysis ===
     for _, row in df.iterrows():
         recommendation = strategic_recommendation(row['Conversion Probability'], avg_conversion)
 
-        base_answer = f"{row['Name']} from {row['Company']} has a conversion probability of {row['Conversion Probability']:.4f}. {recommendation}"
-        add_variations(f"What is the conversion probability of {row['Name']}?", base_answer)
+        add_variations(
+            f"What is the conversion probability of {row['Name']}?",
+            f"{row['Name']} from {row['Company']} has a conversion probability of {row['Conversion Probability']:.4f}. {recommendation}"
+        )
 
-        base_answer = f"{row['Name']} is currently working at {row['Company']}. Use this knowledge to build a targeted and relevant outreach strategy."
-        add_variations(f"Which company does {row['Name']} work for?", base_answer)
-        add_variations(f"In which company is {row['Name']} employed?", base_answer)
-        add_variations(f"What company is {row['Name']} affiliated with?", base_answer)
-        add_variations(f"Can you tell me the company of {row['Name']}?", base_answer)
+        add_variations(
+            f"Which company does {row['Name']} work for?",
+            f"{row['Name']} is currently working at {row['Company']}. Use this knowledge to build a targeted and relevant outreach strategy."
+        )
 
-        base_answer = f"{row['Name']} holds the position of {row['Job title']} at {row['Company']}. Tailor your messaging to address the specific priorities of this role and company."
-        add_variations(f"What is the job title of {row['Name']}?", base_answer)
+        add_variations(
+            f"What is the job title of {row['Name']}?",
+            f"{row['Name']} holds the position of {row['Job title']} at {row['Company']}. Tailor your messaging to address the specific priorities of this role and company."
+        )
 
-        base_answer = f"You can reach {row['Name']} directly via LinkedIn: {row['Links']}. Use this for personalized engagement."
-        add_variations(f"What is the LinkedIn profile of {row['Name']}?", base_answer)
+        add_variations(
+            f"What is the LinkedIn profile of {row['Name']}?",
+            f"You can reach {row['Name']} directly via LinkedIn: {row['Links']}. Use this for personalized engagement."
+        )
 
-        base_answer = f"{row['Company']} employs {row['Number of employees']} people. Adjust your proposals to reflect the scale and operational complexity of this organization."
-        add_variations(f"How many employees does {row['Company']} have?", base_answer)
+        add_variations(
+            f"How many employees does {row['Company']} have?",
+            f"{row['Company']} employs {row['Number of employees']} people. Adjust your proposals to reflect the scale and operational complexity of this organization."
+        )
 
-        base_answer = f"{row['Company']} operates in the {row['Industry']} industry. Adapt your approach to align with industry expectations and trends for better engagement."
-        add_variations(f"What is the industry of {row['Company']}?", base_answer)
+        add_variations(
+            f"What is the industry of {row['Company']}?",
+            f"{row['Company']} operates in the {row['Industry']} industry. Adapt your approach to align with industry expectations and trends for better engagement."
+        )
 
-    # Combined analysis: Region + Industry + Job title
+    # === Combined Region + Industry + Job Title analysis ===
     for region in df['Region'].dropna().unique():
         for industry in df['Industry'].dropna().unique():
             for title in df['Job title'].dropna().unique():
@@ -76,8 +84,61 @@ def generate_b2b_qa(input_csv_path, output_json_path):
                     potential = combined_df[combined_df['Conversion Probability'] > avg_conversion]
                     combined_avg = combined_df['Conversion Probability'].mean()
                     recommendation = strategic_recommendation(combined_avg, avg_conversion)
-                    base_answer = f"In {region}, within the {industry} industry, professionals with the title '{title}' present {len(potential)} opportunities, averaging a conversion rate of {combined_avg:.4f}. {recommendation}"
-                    add_variations(f"For the job title '{title}' in the {industry} industry in {region}, what is the potential?", base_answer)
+                    add_variations(
+                        f"For the job title '{title}' in the {industry} industry in {region}, what is the potential?",
+                        f"In {region}, within the {industry} industry, professionals with the title '{title}' present {len(potential)} opportunities, averaging a conversion rate of {combined_avg:.4f}. {recommendation}"
+                    )
+
+    # === Global statistics questions ===
+    global_max = df['Conversion Probability'].max()
+    global_min = df['Conversion Probability'].min()
+
+    add_variations(
+        "What is the average conversion probability overall?",
+        f"The overall average conversion probability across all data is {avg_conversion:.4f}."
+    )
+
+    add_variations(
+        "What is the highest conversion probability in the dataset?",
+        f"The highest conversion probability in the dataset is {global_max:.4f}."
+    )
+
+    add_variations(
+        "What is the lowest conversion probability in the dataset?",
+        f"The lowest conversion probability in the dataset is {global_min:.4f}."
+    )
+
+    # === Region-level statistics ===
+    for region in df['Region'].dropna().unique():
+        region_df = df[df['Region'] == region]
+        region_avg = region_df['Conversion Probability'].mean()
+        region_hot = region_df[region_df['Conversion Probability'] > avg_conversion].shape[0]
+
+        add_variations(
+            f"What is the average conversion probability in {region}?",
+            f"The average conversion probability in {region} is {region_avg:.4f}."
+        )
+
+        add_variations(
+            f"How many hot leads are in {region}?",
+            f"There are {region_hot} hot leads in {region}, offering promising opportunities for engagement."
+        )
+
+    # === Industry-level statistics ===
+    for industry in df['Industry'].dropna().unique():
+        industry_df = df[df['Industry'] == industry]
+        industry_avg = industry_df['Conversion Probability'].mean()
+        industry_hot = industry_df[industry_df['Conversion Probability'] > avg_conversion].shape[0]
+
+        add_variations(
+            f"What is the average conversion probability in the {industry} industry?",
+            f"The average conversion probability in the {industry} industry is {industry_avg:.4f}."
+        )
+
+        add_variations(
+            f"How many hot leads are in the {industry} industry?",
+            f"There are {industry_hot} hot leads in the {industry} industry, indicating strong potential for outreach."
+        )
 
     # === Export clean JSON file ===
     with open(output_json_path, 'w', encoding='utf-8') as f:
@@ -85,9 +146,6 @@ def generate_b2b_qa(input_csv_path, output_json_path):
 
     print(f"✅ Q&A generated successfully! File saved as: {output_json_path}")
 
-# ✅ Ready for integration into Streamlit app!
+# ✅ Ready for Streamlit integration and RAG usage!
 # Example usage:
 # generate_b2b_qa('Filtered_and_Sampled_Data.csv', 'b2b_dynamic_qa.json')
-
-
-
