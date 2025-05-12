@@ -1,151 +1,96 @@
-# ✅ Final Clean Python Function: Dynamic Q&A Generator for Fine-tuning + RAG
-
 import pandas as pd
 import json
+from faiss_engine import build_faiss_index  # ✅ Import FAISS builder
 
-# === Strategic recommendation logic with segmentation ===
+# === Strategic recommendation with clear business actions ===
 def strategic_recommendation(value, global_avg):
-    if value > global_avg * 1.2:
-        return "This is a hot lead — engage immediately to maximize impact. Success rates here are well above average, making it a prime target."
-    elif value > global_avg * 1.05:
-        return "This is a warm lead, suitable for nurturing through follow-up campaigns. Success rates are above average, offering good potential."
+    if value >= global_avg * 1.2:
+        return "🔥 Hot lead: Immediate priority for outreach. Strongly above-average potential."
+    elif value >= global_avg * 1.05:
+        return "✅ Warm lead: Good potential, recommended for proactive follow-up."
     elif value >= global_avg * 0.95:
-        return "This is a warm lead with moderate potential, monitor and optimize your outreach. Success rates are in line with the overall average."
+        return "🔸 Average lead: Standard engagement advised."
     elif value >= global_avg * 0.8:
-        return "This is a cooler lead, consider refining your targeting to uncover hidden opportunities. Success rates are slightly below average."
+        return "⚠️ Below-average lead: Engage selectively."
     else:
-        return "This is a cold lead, better to deprioritize for now and re-evaluate later. Success rates are below average, indicating limited return on investment."
+        return "❄️ Cold lead: Deprioritize or monitor for future changes."
 
-# === Main Q&A generation function ===
-def generate_b2b_qa(input_csv_path, output_json_path):
+# === Build dynamic multi-layered questions ===
+def build_qa_pairs(row, avg_prob):
+    base_pairs = []
+    name, company, job_title, link = row['Name'], row['Company'], row['Job title'], row['Links']
+    employees, industry, region = int(row['Number of employees']), row['Industry'], row['Region']
+    country, company_size = row['Company Country'], row['Company Size']
+    conv_prob = row['Conversion Probability']
+
+    # Layer 1: Fact Lookup
+    base_pairs.append({"instruction": f"What is the conversion probability of {name}?", "input": "", "output": f"{name} at {company} has a conversion probability of {conv_prob:.2%}."})
+    base_pairs.append({"instruction": f"Which company does {name} work for?", "input": "", "output": f"{name} works for {company}."})
+    base_pairs.append({"instruction": f"What is the role/title of {name}?", "input": "", "output": f"{name} holds the position of {job_title} at {company}."})
+    base_pairs.append({"instruction": f"Provide the LinkedIn profile of {name}.", "input": "", "output": f"You can view {name}'s LinkedIn profile here: {link}."})
+    base_pairs.append({"instruction": f"How many employees are at {company}?", "input": "", "output": f"{company} employs approximately {employees} employees."})
+    base_pairs.append({"instruction": f"What industry is {company} operating in?", "input": "", "output": f"{company} operates in the {industry} sector."})
+    base_pairs.append({"instruction": f"Where is {company} located?", "input": "", "output": f"{company} is based in {country}, operating mainly in the {region} region."})
+
+    # Layer 2: Analysis
+    position_vs_average = "above" if conv_prob > avg_prob else "below"
+    base_pairs.append({"instruction": f"Is {name}'s conversion probability above or below average?", "input": "", "output": f"{name}'s conversion probability is {position_vs_average} the overall average."})
+
+    # Layer 3: Strategic Recommendations
+    recommendation = strategic_recommendation(conv_prob, avg_prob)
+    base_pairs.append({"instruction": f"Should we prioritize {name} for outreach?", "input": "", "output": recommendation})
+
+    # Layer 4: Size-based prioritization
+    base_pairs.append({"instruction": f"Based on company size, should we adapt our strategy for {company}?", "input": "", "output": f"{company} is classified as a {company_size} company. Tailor engagement strategies accordingly."})
+
+    return base_pairs
+
+# === Generate region, industry, country insights ===
+def generate_global_insights(df, avg_conversion):
+    qa_pairs = []
+
+    for region in df['Region'].dropna().unique():
+        region_df = df[df['Region'] == region]
+        region_avg = region_df['Conversion Probability'].mean()
+        total_leads = region_df.shape[0]
+        hot_leads = region_df[region_df['Conversion Probability'] > avg_conversion * 1.2].shape[0]
+        qa_pairs.append({"instruction": f"What is the average conversion probability in {region}?", "input": "", "output": f"The average conversion probability in {region} is {region_avg:.2%}."})
+        qa_pairs.append({"instruction": f"How many leads are in {region}?", "input": "", "output": f"There are {total_leads} leads in {region}."})
+        qa_pairs.append({"instruction": f"How many hot leads are in {region}?", "input": "", "output": f"There are {hot_leads} hot leads in {region}."})
+
+    for industry in df['Industry'].dropna().unique():
+        industry_df = df[df['Industry'] == industry]
+        industry_avg = industry_df['Conversion Probability'].mean()
+        total_leads = industry_df.shape[0]
+        hot_leads = industry_df[industry_df['Conversion Probability'] > avg_conversion * 1.2].shape[0]
+        qa_pairs.append({"instruction": f"What is the average conversion probability in the {industry} industry?", "input": "", "output": f"The average conversion probability in {industry} is {industry_avg:.2%}."})
+        qa_pairs.append({"instruction": f"How many leads are in the {industry} industry?", "input": "", "output": f"There are {total_leads} leads in the {industry} industry."})
+        qa_pairs.append({"instruction": f"How many hot leads are in the {industry} industry?", "input": "", "output": f"There are {hot_leads} hot leads in the {industry} industry."})
+
+    for country in df['Company Country'].dropna().unique():
+        country_df = df[df['Company Country'] == country]
+        country_avg = country_df['Conversion Probability'].mean()
+        qa_pairs.append({"instruction": f"What is the average conversion probability in {country}?", "input": "", "output": f"The average conversion probability in {country} is {country_avg:.2%}."})
+
+    return qa_pairs
+
+# === Main enhanced Q&A generator with FAISS auto-build ===
+def generate_professional_b2b_qa(input_csv_path, output_json_path):
     df = pd.read_csv(input_csv_path)
     qa_pairs = []
     avg_conversion = df['Conversion Probability'].mean()
 
-    def add_variations(question_base, answer_base):
-        variations = [
-            question_base,
-            question_base.replace("potential", "prospective leads"),
-            question_base.replace("potential", "opportunities"),
-            question_base.replace("What is", "Tell me about"),
-            question_base.replace("What is", "How about"),
-            question_base.replace("What is", "Can you explain"),
-            question_base.replace("How many", "Could you tell me how many"),
-            question_base.replace("How many", "Do you know how many"),
-        ]
-        unique_variations = list(set(variations))
-        for q in unique_variations:
-            qa_pairs.append({
-                "instruction": q,
-                "input": "",
-                "output": answer_base
-            })
-
-    # === Individual client analysis ===
     for _, row in df.iterrows():
-        recommendation = strategic_recommendation(row['Conversion Probability'], avg_conversion)
+        qa_pairs += build_qa_pairs(row, avg_conversion)
 
-        add_variations(
-            f"What is the conversion probability of {row['Name']}?",
-            f"{row['Name']} from {row['Company']} has a conversion probability of {row['Conversion Probability']:.4f}. {recommendation}"
-        )
+    qa_pairs += generate_global_insights(df, avg_conversion)
 
-        add_variations(
-            f"Which company does {row['Name']} work for?",
-            f"{row['Name']} is currently working at {row['Company']}. Use this knowledge to build a targeted and relevant outreach strategy."
-        )
-
-        add_variations(
-            f"What is the job title of {row['Name']}?",
-            f"{row['Name']} holds the position of {row['Job title']} at {row['Company']}. Tailor your messaging to address the specific priorities of this role and company."
-        )
-
-        add_variations(
-            f"What is the LinkedIn profile of {row['Name']}?",
-            f"You can reach {row['Name']} directly via LinkedIn: {row['Links']}. Use this for personalized engagement."
-        )
-
-        add_variations(
-            f"How many employees does {row['Company']} have?",
-            f"{row['Company']} employs {row['Number of employees']} people. Adjust your proposals to reflect the scale and operational complexity of this organization."
-        )
-
-        add_variations(
-            f"What is the industry of {row['Company']}?",
-            f"{row['Company']} operates in the {row['Industry']} industry. Adapt your approach to align with industry expectations and trends for better engagement."
-        )
-
-    # === Combined Region + Industry + Job Title analysis ===
-    for region in df['Region'].dropna().unique():
-        for industry in df['Industry'].dropna().unique():
-            for title in df['Job title'].dropna().unique():
-                combined_df = df[(df['Region'] == region) & (df['Industry'] == industry) & (df['Job title'] == title)]
-                if not combined_df.empty:
-                    potential = combined_df[combined_df['Conversion Probability'] > avg_conversion]
-                    combined_avg = combined_df['Conversion Probability'].mean()
-                    recommendation = strategic_recommendation(combined_avg, avg_conversion)
-                    add_variations(
-                        f"For the job title '{title}' in the {industry} industry in {region}, what is the potential?",
-                        f"In {region}, within the {industry} industry, professionals with the title '{title}' present {len(potential)} opportunities, averaging a conversion rate of {combined_avg:.4f}. {recommendation}"
-                    )
-
-    # === Global statistics questions ===
-    global_max = df['Conversion Probability'].max()
-    global_min = df['Conversion Probability'].min()
-
-    add_variations(
-        "What is the average conversion probability overall?",
-        f"The overall average conversion probability across all data is {avg_conversion:.4f}."
-    )
-
-    add_variations(
-        "What is the highest conversion probability in the dataset?",
-        f"The highest conversion probability in the dataset is {global_max:.4f}."
-    )
-
-    add_variations(
-        "What is the lowest conversion probability in the dataset?",
-        f"The lowest conversion probability in the dataset is {global_min:.4f}."
-    )
-
-    # === Region-level statistics ===
-    for region in df['Region'].dropna().unique():
-        region_df = df[df['Region'] == region]
-        region_avg = region_df['Conversion Probability'].mean()
-        region_hot = region_df[region_df['Conversion Probability'] > avg_conversion].shape[0]
-
-        add_variations(
-            f"What is the average conversion probability in {region}?",
-            f"The average conversion probability in {region} is {region_avg:.4f}."
-        )
-
-        add_variations(
-            f"How many hot leads are in {region}?",
-            f"There are {region_hot} hot leads in {region}, offering promising opportunities for engagement."
-        )
-
-    # === Industry-level statistics ===
-    for industry in df['Industry'].dropna().unique():
-        industry_df = df[df['Industry'] == industry]
-        industry_avg = industry_df['Conversion Probability'].mean()
-        industry_hot = industry_df[industry_df['Conversion Probability'] > avg_conversion].shape[0]
-
-        add_variations(
-            f"What is the average conversion probability in the {industry} industry?",
-            f"The average conversion probability in the {industry} industry is {industry_avg:.4f}."
-        )
-
-        add_variations(
-            f"How many hot leads are in the {industry} industry?",
-            f"There are {industry_hot} hot leads in the {industry} industry, indicating strong potential for outreach."
-        )
-
-    # === Export clean JSON file ===
+    # Save JSON
     with open(output_json_path, 'w', encoding='utf-8') as f:
         json.dump(qa_pairs, f, ensure_ascii=False, indent=2)
 
-    print(f"✅ Q&A generated successfully! File saved as: {output_json_path}")
+    print(f"✅ Successfully created deep professional Q&A set at: {output_json_path}")
 
-# ✅ Ready for Streamlit integration and RAG usage!
-# Example usage:
-# generate_b2b_qa('Filtered_and_Sampled_Data.csv', 'b2b_dynamic_qa.json')
+    # Auto-build FAISS index
+    build_faiss_index()
+    print("✅ FAISS index has been rebuilt automatically.")

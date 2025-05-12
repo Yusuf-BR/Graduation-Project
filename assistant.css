@@ -1,0 +1,56 @@
+/* Layout for messages */
+.message-row {
+    display: flex;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    gap: 10px;
+  }
+  .message-row.left {
+    flex-direction: row;
+  }
+  .message-row.right {
+    flex-direction: row-reverse;
+  }
+  
+  /* Avatar icon */
+  .avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    margin-top: 5px;
+  }
+  
+  /* Bubbles */
+  .bubble {
+    padding: 12px 16px;
+    border-radius: 20px;
+    font-size: 0.95rem;
+    max-width: 600px;
+    line-height: 1.6;
+    word-break: break-word;
+  }
+  .user-bubble {
+    background-color: #1E88E5;
+    color: white;
+  }
+  .bot-bubble {
+    background-color: #2B2B2B;
+    color: #F1F1F1;
+  }
+  
+  /* Meta info */
+  .meta {
+    font-size: 0.8rem;
+    color: #AAAAAA;
+    margin-top: 4px;
+    text-align: left;
+  }
+  
+  /* Title */
+  .title {
+    text-align: center;
+    color: #4A90E2;
+    font-size: 2rem;
+    margin-top: 10px;
+  }
+  
