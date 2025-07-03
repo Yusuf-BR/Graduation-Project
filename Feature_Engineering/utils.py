@@ -52,7 +52,7 @@ def apply_all_encoding(df):
     # Frequency encoding
     for col in ['Country', 'Company State', 'Company Country']:
         df = frequency_encode(df, col)
-        
+
     # Target encoding
     for col in ['Seniority Feature', 'Location', 'Company Size', 'Company Industries', 'Industry']:
         df = target_encode(df, col, target='Status')
@@ -65,6 +65,8 @@ def apply_all_encoding(df):
 # ======================
 
 def preprocess_features(df):
+    # Encode the target variable first
+    df['Status'] = df['Status'].apply(lambda x: 1 if x == 'Qualified, meeting scheduled' else 0)
     df = add_log_employee_feature(df)
     df = add_seniority_feature(df)
     df = add_conversion_features(df)
