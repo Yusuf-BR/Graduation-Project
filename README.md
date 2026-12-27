@@ -279,3 +279,7 @@ University of Manouba — Tunisia
 Academic Year: 2024–2025
 
 **Host Organization:** Visionary Ventures Consulting (VVC)
+
+## Documentation
+
+[Read the Graduation Project Report](docs/Graduation_project_report.pdf)
