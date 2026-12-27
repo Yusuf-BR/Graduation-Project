@@ -51,43 +51,113 @@ A Retrieval-Augmented Generation (RAG) assistant that answers questions about th
 
 ## System Workflow
 
-```text
-Labeled Dataset + Unlabeled Dataset
-                |
-                v
-       Data Preprocessing
-       & Feature Engineering
-                |
-                v
-       XGBoost Lead Scoring
-                |
-                v
-       Conversion Probabilities
-                |
-                v
-          Scored Dataset
-                |
-       +--------+---------+
-       |                  |
-       v                  v
- Knowledge Base       Insights Dashboard
-    Builder           Filtering & Reports
-       |
-       v
- Q&A Generation
-       |
-       v
- Sentence Embeddings
-       |
-       v
-   FAISS Index
-       |
-       v
-   RAG Assistant
-       |
-       v
- Business Answers
- & Recommendations
+```mermaid
+
+flowchart TB
+    U["User"] --> UI
+
+    subgraph APP["Presentation Layer — Streamlit"]
+        UI["Main Interface"]
+        LS["Lead Scoring"]
+        KB["Knowledge Base Builder"]
+        DB["Insights Dashboard"]
+        AS["AI Assistant"]
+
+        UI --> LS
+        UI --> KB
+        UI --> DB
+        UI --> AS
+    end
+
+    subgraph ML["Machine Learning Pipeline"]
+        L["Labeled Dataset"]
+        UL["Unlabeled Dataset"]
+        FE["Feature Engineering"]
+        TRAIN["Model Training & Hyperparameter Tuning"]
+        CAL["Probability Calibration"]
+        TH["Decision Threshold Optimization"]
+        XGB["XGBoost Model"]
+        SCORE["Scored Leads — Probabilities & Categories"]
+
+        L --> FE
+        UL --> FE
+        FE --> TRAIN --> CAL --> TH --> XGB
+        XGB --> SCORE
+    end
+
+    LS --> L
+    LS --> UL
+    LS --> SCORE
+
+    subgraph KNOW["Knowledge Base Construction"]
+        QAG["Q&A Generation"]
+        EMB["Sentence Transformers\nall-MiniLM-L6-v2"]
+        INDEX["FAISS Vector Index"]
+        MAP["Q&A ID Mapping"]
+
+        QAG --> EMB --> INDEX
+        QAG --> MAP
+    end
+
+    SCORE --> QAG
+    SCORE --> DB
+
+    subgraph BI["Business Intelligence"]
+        FILTER["Industry / Country / Region Filters"]
+        KPI["KPIs & Performance Metrics"]
+        VIZ["Interactive Visualizations"]
+        ALERT["Underperforming Sector Alerts"]
+        PDF["PDF Report Generation"]
+
+        FILTER --> KPI
+        FILTER --> VIZ
+        FILTER --> ALERT
+        KPI --> PDF
+        VIZ --> PDF
+    end
+
+    DB --> FILTER
+
+    subgraph RAG["Retrieval-Augmented Generation"]
+        QUERY["User Business Query"]
+        QEMB["Query Embedding"]
+        SEARCH["FAISS Similarity Search"]
+        CHECK{"Relevant Match?"}
+        CONTEXT["Retrieved Q&A Context"]
+        FALLBACK["Fallback Response"]
+        PROMPT["Prompt Construction"]
+        LLM{"Selected LLM Backend"}
+        OPENAI["OpenAI API"]
+        LOCAL["LLaMA via LM Studio"]
+        PARSE["Response Parsing"]
+        ANSWER["Answer & Recommendations"]
+
+        QUERY --> QEMB --> SEARCH --> CHECK
+        CHECK -- No --> FALLBACK
+        CHECK -- Yes --> CONTEXT --> PROMPT --> LLM
+        LLM --> OPENAI
+        LLM --> LOCAL
+        OPENAI --> PARSE
+        LOCAL --> PARSE
+        PARSE --> ANSWER
+    end
+
+    AS --> QUERY
+    INDEX --> SEARCH
+    MAP --> CONTEXT
+
+    classDef interface fill:#dbeafe,stroke:#2563eb,color:#172554
+    classDef ml fill:#dcfce7,stroke:#16a34a,color:#14532d
+    classDef knowledge fill:#f3e8ff,stroke:#9333ea,color:#581c87
+    classDef business fill:#fef3c7,stroke:#d97706,color:#78350f
+    classDef rag fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+
+    class UI,LS,KB,DB,AS interface
+    class L,UL,FE,TRAIN,CAL,TH,XGB,SCORE ml
+    class QAG,EMB,INDEX,MAP knowledge
+    class FILTER,KPI,VIZ,ALERT,PDF business
+    class QUERY,QEMB,SEARCH,CHECK,CONTEXT,FALLBACK,PROMPT,LLM,OPENAI,LOCAL,PARSE,ANSWER rag
+
 ```
 
 ## Methodology
